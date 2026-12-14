@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>前十字韌帶負荷 ACL Loading Sim</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#160b14;color:#fbeef6}
+.banner{background:#7f1d1d;border-bottom:4px solid #ef4444;color:#fff;padding:14px 16px;text-align:center;font-size:clamp(15px,3.4vw,19px);font-weight:700;line-height:1.6}
+.banner small{display:block;font-weight:400;font-size:13px;color:#fecaca}
+header{padding:18px 16px 8px;max-width:1080px;margin:auto}h1{margin:0;font-size:clamp(24px,5vw,40px)}h1 span{color:#f472b6;font-size:.55em;display:block;letter-spacing:.08em}
+.sub{color:#e9c4da;line-height:1.6}.badge{display:inline-block;background:#3b1030;border:1px solid #9d2c6e;border-radius:999px;padding:3px 10px;font-size:13px;color:#f9a8d4}
+main{max-width:1080px;margin:auto;padding:12px 16px 28px;display:grid;gap:14px}
+@media(min-width:860px){main{grid-template-columns:350px 1fr}}
+.card{background:#26101f;border:1px solid #57224a;border-radius:16px;padding:16px}
+label{display:block;font-size:14px;margin:12px 0 4px;color:#f6d7ea}label b{float:right;color:#f472b6}
+input[type=range]{width:100%;accent-color:#ec4899}select,button{width:100%;padding:10px;border-radius:10px;border:1px solid #9d2c6e;background:#1c0a17;color:#fbeef6;font-size:15px}
+button{background:#9d174d;cursor:pointer;margin-top:10px}button:hover{background:#be185d}
+canvas{width:100%;height:auto;display:block;background:linear-gradient(#2e1226,#1a0b16);border-radius:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.stat{background:#1c0a17;border:1px solid #57224a;border-radius:12px;padding:10px}.stat small{color:#c98fb4;display:block}.stat strong{font-size:22px;color:#f472b6}
+.meter{height:20px;border-radius:999px;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);position:relative;margin:10px 0 4px}
+.meter i{position:absolute;top:-4px;width:6px;height:28px;background:#fff;border-radius:3px;box-shadow:0 0 6px #000}
+.note{font-size:13px;color:#e9c4da;line-height:1.7}footer{max-width:1080px;margin:auto;padding:0 16px 30px;color:#c98fb4;font-size:13px;line-height:1.7}
+</style></head><body>
+<div class="banner">⚠️ 非醫療建議 — 本頁為教學示意模型 ⚠️
+<small>本模擬僅供教育概念說明，不能診斷、預測或治療任何傷害，也不能評估個人受傷風險。如有膝部不適或傷害疑慮，請諮詢合格醫療專業人員。</small></div>
+<header><h1>前十字韌帶負荷<span>ACL LOADING SIM</span></h1>
+<p class="sub">落地力學概念模型：膝外翻（valgus）、軀幹側傾與落地剛性如何共同放大前十字韌帶（ACL）的「相對負荷指數」。拖動滑桿，觀察每個因子把指數推高或拉低多少——這是示意關係，不是個人化評估。</p>
+<span class="badge">教學示意模型 · EDUCATIONAL ONLY</span></header>
+<main>
+<section class="card"><h2>落地參數（示意）</h2>
+<label>情境預設</label>
+<select id="preset"><option value="soft">柔軟雙腳落地（示意）</option><option value="stiff">僵硬直膝落地</option><option value="valgus">明顯膝外翻</option><option value="cut">單腳切入變向（示意）</option></select>
+<label>膝外翻角度 Valgus <b id="valgusV"></b></label><input id="valgus" type="range" min="0" max="25" step="0.5" value="5">
+<label>軀幹側傾（偏離支撐腳） <b id="leanV"></b></label><input id="trunkLean" type="range" min="0" max="30" step="0.5" value="5">
+<label>落地剛性 Stiffness <b id="stiffV"></b></label><input id="stiffness" type="range" min="5" max="40" step="0.5" value="14">
+<label>膝屈曲角度（觸地時） <b id="flexV"></b></label><input id="kneeFlex" type="range" min="5" max="80" step="1" value="40">
+<label>下落高度 <b id="dropV"></b></label><input id="dropHeight" type="range" min="0.1" max="1" step="0.05" value="0.4">
+<label>體重 <b id="massV"></b></label><input id="mass" type="range" min="40" max="110" step="1" value="70">
+<label>支撐方式</label>
+<select id="support"><option value="double">雙腳落地</option><option value="single">單腳落地</option></select>
+<button id="softBtn" type="button">🌿 套用「柔軟落地」示意參數</button>
+<p class="note">概念重點（文獻常見方向）：外翻越大、軀幹越偏離支撐腳、落地越僵硬（屈膝少、剛性高），模型中的相對負荷指數越高；增加屈髖屈膝吸收通常使指數下降。此為教學方向示意，非個人風險判斷。</p>
+</section>
+<section class="card"><h2>落地姿勢示意（正面）</h2>
+<canvas id="cv" width="720" height="400"></canvas>
+<div class="stats">
+<div class="stat"><small>相對負荷指數（示意）</small><strong id="index">–</strong> / 100</div>
+<div class="stat"><small>估計韌帶負荷（示意）</small><strong id="loadN">–</strong> N</div>
+<div class="stat"><small>峰值地面反作用力（示意）</small><strong id="grf">–</strong> ×BW</div>
+<div class="stat"><small>主要放大因子</small><strong id="topFactor" style="font-size:16px">–</strong></div>
+</div>
+<div class="meter"><i id="needle"></i></div>
+<p class="note">指數刻度僅為本教學模型的相對比較（綠→紅 = 模型內相對較低→較高），<b>不是</b>受傷機率、不是臨床分級、不能用於診斷或復健決策。</p>
+<p class="note" id="verdict"></p>
+<h3>負荷指數 vs 膝外翻角度（其餘參數固定）</h3><canvas id="chart" width="720" height="190"></canvas>
+<p class="note">模型（示意）：峰值地面反作用力由能量法估計 F≈mg+√(2mgh·k)；韌帶負荷 = F × 傳遞係數，傳遞係數隨外翻（+2.2%/°）、軀幹側傾（+1.4%/°）上升，隨膝屈曲增加而下降，單腳支撐再乘 1.55。所有係數皆為教學示意，未經臨床驗證。</p>
+</section></main>
+<footer>免責聲明：非營利教育用途，教學示意模型，非醫療建議。本頁不提供診斷、治療、復健或訓練處方；任何膝部疼痛、不穩定或受傷疑慮，請尋求合格醫療專業人員評估。</footer>
+<script>
+(function(){
+"use strict";
+var G=9.81;
+function peakGRF(p){
+  // energy-method schematic: F_peak = mg + sqrt(2*m*g*h*k), k in N/m
+  var k=p.stiffness*1000, mg=p.mass*G;
+  var f=mg+Math.sqrt(2*p.mass*G*p.dropHeight*k);
+  return {newtons:f,bodyWeights:f/mg};
+}
+function transferCoefficient(p){
+  var base=0.16;
+  var valgusFactor=1+0.022*p.valgus;
+  var leanFactor=1+0.014*p.trunkLean;
+  // more knee flexion at contact -> lower transfer (schematic), 40deg neutral
+  var flexFactor=Math.max(0.45,1-0.008*(p.kneeFlex-40));
+  var supportFactor=p.support==='single'?1.55:1;
+  return {coefficient:base*valgusFactor*leanFactor*flexFactor*supportFactor,
+    valgusFactor:valgusFactor,leanFactor:leanFactor,flexFactor:flexFactor,supportFactor:supportFactor};
+}
+function aclLoad(p){
+  var grf=peakGRF(p),tr=transferCoefficient(p);
+  // per-leg share: double support splits GRF across two legs
+  var perLeg=p.support==='single'?grf.newtons:grf.newtons/2;
+  var load=perLeg*tr.coefficient*2; // scaled so typical soft landing is a few hundred N (schematic)
+  // relative index 0..100, 1600 N schematic reference
+  var index=Math.min(100,load/1600*100);
+  var factors=[
+    {name:'膝外翻',value:tr.valgusFactor},
+    {name:'軀幹側傾',value:tr.leanFactor},
+    {name:'落地剛性',value:Math.sqrt(p.stiffness/14)},
+    {name:'膝屈曲不足',value:tr.flexFactor},
+    {name:'單腳支撐',value:tr.supportFactor}
+  ].sort(function(a,b){return b.value-a.value;});
+  return {loadNewtons:load,index:index,grf:grf,transfer:tr,factors:factors,topFactor:factors[0]};
+}
+function sensitivity(p){
+  var out=[];
+  for(var v=0;v<=25;v+=1){
+    var q=Object.assign({},p,{valgus:v});
+    out.push({valgus:v,index:aclLoad(q).index,load:aclLoad(q).loadNewtons});
+  }
+  return out;
+}
+var PRESETS={
+ soft:{valgus:3,trunkLean:3,stiffness:10,kneeFlex:55,dropHeight:0.35,support:'double'},
+ stiff:{valgus:6,trunkLean:5,stiffness:34,kneeFlex:12,dropHeight:0.5,support:'double'},
+ valgus:{valgus:20,trunkLean:14,stiffness:20,kneeFlex:25,dropHeight:0.45,support:'double'},
+ cut:{valgus:14,trunkLean:18,stiffness:26,kneeFlex:30,dropHeight:0.3,support:'single'}
+};
+var state={preset:'soft',valgus:5,trunkLean:5,stiffness:14,kneeFlex:40,dropHeight:0.4,mass:70,support:'double',result:null,animT:0};
+function $(id){return document.getElementById(id);}
+function ctxOf(c){try{return c&&c.getContext?c.getContext('2d'):null;}catch(e){return null;}}
+function draw(){
+  var r=state.result;if(!r)return;
+  var ctx=ctxOf($('cv'));
+  if(ctx){
+    ctx.clearRect(0,0,720,400);
+    var groundY=350;
+    ctx.strokeStyle='#9d2c6e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(30,groundY);ctx.lineTo(690,groundY);ctx.stroke();
+    // landing squash animation
+    var squash=0.5+0.5*Math.sin(state.animT*Math.PI*2);
+    var hipY=groundY-150+ (state.kneeFlex/80)*55*squash;
+    var leanPx=state.trunkLean*3.2;
+    var hipX=360, shoulderX=hipX+leanPx, shoulderY=hipY-105;
+    var valgusPx=state.valgus*2.6;
+    var single=state.support==='single';
+    function leg(footX,kneeInward,alpha){
+      var kneeX=(hipX+footX)/2+kneeInward, kneeY=(hipY+groundY)/2+8;
+      ctx.strokeStyle='rgba(249,168,212,'+alpha+')';ctx.lineWidth=11;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(hipX,hipY);ctx.lineTo(kneeX,kneeY);ctx.lineTo(footX,groundY);ctx.stroke();
+      // foot
+      ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(footX-14,groundY);ctx.lineTo(footX+20,groundY);ctx.stroke();
+      return {kneeX:kneeX,kneeY:kneeY};
+    }
+    var k1,k2=null;
+    if(single){k1=leg(370,-valgusPx,1);leg(300,10,0.28);}
+    else{k1=leg(300,valgusPx,1);k2=leg(420,-valgusPx,1);}
+    // trunk + head + arms
+    ctx.strokeStyle='#fbcfe8';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(hipX,hipY);ctx.lineTo(shoulderX,shoulderY);ctx.stroke();
+    ctx.fillStyle='#fbcfe8';ctx.beginPath();ctx.arc(shoulderX+leanPx*0.25,shoulderY-26,19,0,7);ctx.fill();
+    ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(shoulderX,shoulderY+8);ctx.lineTo(shoulderX-62,shoulderY+52);
+    ctx.moveTo(shoulderX,shoulderY+8);ctx.lineTo(shoulderX+62,shoulderY+52);ctx.stroke();
+    // knee highlight intensity by index
+    [k1,k2].forEach(function(k){if(!k)return;
+      var rad=12+r.index*0.28;
+      var grad=ctx.createRadialGradient(k.kneeX,k.kneeY,2,k.kneeX,k.kneeY,rad);
+      grad.addColorStop(0,'rgba(239,68,68,.9)');grad.addColorStop(1,'rgba(239,68,68,0)');
+      ctx.fillStyle=grad;ctx.beginPath();ctx.arc(k.kneeX,k.kneeY,rad,0,7);ctx.fill();});
+    // GRF arrows
+    ctx.strokeStyle='#facc15';ctx.fillStyle='#facc15';ctx.lineWidth=4;
+    (single?[370]:[300,420]).forEach(function(fx){
+      var len=30+r.grf.bodyWeights*16/(single?1:2);
+      ctx.beginPath();ctx.moveTo(fx,groundY+34);ctx.lineTo(fx,groundY+34-len);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(fx-7,groundY+42-len);ctx.lineTo(fx+7,groundY+42-len);ctx.lineTo(fx,groundY+28-len);ctx.fill();});
+    ctx.fillStyle='#e9c4da';ctx.font='14px system-ui';
+    ctx.fillText('膝外翻 '+state.valgus+'°',80,60);
+    ctx.fillText('軀幹側傾 '+state.trunkLean+'°',80,84);
+    ctx.fillText('紅暈 = 模型相對負荷（示意）',470,60);
+    ctx.fillText('黃箭頭 = 地面反作用力（示意）',470,84);
+  }
+  var c2=ctxOf($('chart'));
+  if(c2){
+    c2.clearRect(0,0,720,190);
+    var data=sensitivity(state);
+    c2.strokeStyle='#57224a';c2.beginPath();c2.moveTo(50,160);c2.lineTo(690,160);c2.stroke();
+    c2.strokeStyle='#f472b6';c2.lineWidth=3;c2.beginPath();
+    data.forEach(function(q,i){var x=50+q.valgus/25*630,y=160-q.index/100*135;
+      i?c2.lineTo(x,y):c2.moveTo(x,y);});c2.stroke();
+    var cx=50+state.valgus/25*630,cy=160-r.index/100*135;
+    c2.fillStyle='#fff';c2.beginPath();c2.arc(cx,cy,6,0,7);c2.fill();
+    c2.fillStyle='#c98fb4';c2.font='12px system-ui';
+    c2.fillText('外翻 0°',50,180);c2.fillText('25°',660,180);c2.fillText('指數 100',52,24);
+  }
+}
+function update(){
+  state.result=aclLoad(state);var r=state.result;
+  $('valgusV').textContent=state.valgus+'°';$('leanV').textContent=state.trunkLean+'°';
+  $('stiffV').textContent=state.stiffness+' kN/m';$('flexV').textContent=state.kneeFlex+'°';
+  $('dropV').textContent=state.dropHeight.toFixed(2)+' m';$('massV').textContent=state.mass+' kg';
+  $('index').textContent=r.index.toFixed(0);$('loadN').textContent=r.loadNewtons.toFixed(0);
+  $('grf').textContent=r.grf.bodyWeights.toFixed(1);
+  $('topFactor').textContent=r.topFactor.name+' ×'+r.topFactor.value.toFixed(2);
+  $('needle').style.left='calc('+r.index.toFixed(1)+'% - 3px)';
+  var band=r.index<30?'模型內相對較低':(r.index<60?'模型內中等':'模型內相對較高');
+  $('verdict').textContent='目前參數下相對負荷指數為 '+r.index.toFixed(0)+'（'+band+'，僅供本模型內比較）。最大放大因子是「'+r.topFactor.name+'」。提醒：這不是受傷風險評估，也非醫療建議。';
+  draw();
+}
+['valgus','trunkLean','stiffness','kneeFlex','dropHeight','mass'].forEach(function(id){
+  $(id).addEventListener('input',function(e){state[id]=parseFloat(e.target.value);update();});});
+$('support').addEventListener('change',function(e){state.support=e.target.value;update();});
+function applyPreset(name){
+  var p=PRESETS[name];if(!p)return;Object.assign(state,p);state.preset=name;
+  $('valgus').value=p.valgus;$('trunkLean').value=p.trunkLean;$('stiffness').value=p.stiffness;
+  $('kneeFlex').value=p.kneeFlex;$('dropHeight').value=p.dropHeight;$('support').value=p.support;
+  $('preset').value=name;update();
+}
+$('preset').addEventListener('change',function(e){applyPreset(e.target.value);});
+$('softBtn').addEventListener('click',function(){applyPreset('soft');});
+var last=0;
+function loop(ts){state.animT+=((ts-last)||16)/1600;last=ts;draw();
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop);}
+update();
+if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop);
+window.__app={peakGRF:peakGRF,transferCoefficient:transferCoefficient,aclLoad:aclLoad,
+  sensitivity:sensitivity,PRESETS:PRESETS,state:state,update:update,applyPreset:applyPreset};
+})();
+</script></body></html>
